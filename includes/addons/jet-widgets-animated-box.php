@@ -65,6 +65,28 @@ class Jet_Widgets_Animated_Box extends Jet_Widgets_Base {
 		return $effect;
 	}
 
+	protected function get_button_icon_position_options() {
+		return array(
+			'before' => esc_html__( 'Before Text', 'jetwidgets-for-elementor' ),
+			'after'  => esc_html__( 'After Text', 'jetwidgets-for-elementor' ),
+		);
+	}
+
+	protected function get_default_button_icon_position() {
+		return 'after';
+	}
+
+	protected function sanitize_button_icon_position( $position = null ) {
+		$allowed_positions = $this->get_button_icon_position_options();
+		$default_position  = $this->get_default_button_icon_position();
+
+		if ( ! is_string( $position ) || ! isset( $allowed_positions[ $position ] ) ) {
+			return $default_position;
+		}
+
+		return $position;
+	}
+
 	protected function register_controls() {
 
 		$css_scheme = apply_filters(
@@ -1466,11 +1488,8 @@ class Jet_Widgets_Animated_Box extends Jet_Widgets_Base {
 			array(
 				'label'   => esc_html__( 'Icon Position', 'jetwidgets-for-elementor' ),
 				'type'    => Controls_Manager::SELECT,
-				'options' => array(
-					'before'  => esc_html__( 'Before Text', 'jetwidgets-for-elementor' ),
-					'after' => esc_html__( 'After Text', 'jetwidgets-for-elementor' ),
-				),
-				'default'     => 'after',
+				'options' => $this->get_button_icon_position_options(),
+				'default'     => $this->get_default_button_icon_position(),
 				'render_type' => 'template',
 				'condition' => array(
 					'add_button_icon' => 'yes',
