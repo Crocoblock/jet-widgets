@@ -4,6 +4,9 @@ Brand new addon for Elementor Page builder. It provides the set of modules to cr
 
 # ChangeLog
 
+## [1.0.23]
+* FIX: Sanitize Contact Form 7 widget output to prevent shortcode injection
+
 ## [1.0.22]
 * FIX: Sanitize & escape attributes for Animated Box widget to prevent XSS vulnerability
 

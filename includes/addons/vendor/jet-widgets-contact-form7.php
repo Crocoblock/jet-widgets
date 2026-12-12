@@ -1497,6 +1497,75 @@ class Jet_Widgets_Contact_Form7 extends Jet_Widgets_Base {
 	}
 
 	/**
+	 * Keep refilled values literal when WordPress processes shortcodes again.
+	 */
+	private function encode_refilled_field_brackets( $form_html ) {
+		$attributes = '(?:[^<>"\']++|"[^"]*"|\'[^\']*\')*+';
+		$tag_end = '(?=[\s/>])' . $attributes . '>';
+		$field_attributes = '(?=[\s/>])(?P<attributes>' . $attributes . ')>';
+
+		// Consume comments, raw text, and entire tags so their contents are never mistaken for fields.
+		$pattern = '~<!--.*?(?:-->|\z)|<!\[CDATA\[.*?(?:\]\]>|\z)'
+			. '|<(?P<raw>script|style|title|xmp|iframe|noembed|noframes|noscript)' . $tag_end
+			. '(?:[^<]++|<(?!/(?P=raw)[\s/>]))*+(?:</(?P=raw)' . $tag_end . '|\z)'
+			. '|(?|<(?P<field>input)' . $field_attributes
+			. '|<(?P<field>textarea)' . $field_attributes . '(?P<value>(?:[^<]++|<(?!/textarea[\s/>]))*+)(?P<closing></textarea' . $tag_end . '|\z)'
+			. '|<(?P<field>output)' . $field_attributes . '(?P<value>[^<]*)(?P<closing></output' . $tag_end . '))'
+			. '|</?[a-z][a-z0-9:-]*' . $tag_end . '~is';
+
+		// WordPress restores its decimal bracket placeholders during shortcode processing.
+		$brackets = array( '[' => '&#x5B;', ']' => '&#x5D;', '&#91;' => '&#x5B;', '&#93;' => '&#x5D;' );
+
+		return preg_replace_callback( $pattern, static function ( $match ) use ( $brackets ) {
+			if ( empty( $match['field'] ) || false === strpbrk( $match[0], '[]&' ) ) {
+				return $match[0];
+			}
+
+			$tag = strtolower( $match['field'] );
+			preg_match_all( '~([^\s/=<>"\']+)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+))?~', $match['attributes'], $attributes, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+			$values = array();
+
+			foreach ( $attributes as $attribute ) {
+				if ( isset( $attribute[2] ) ) {
+					$values[ strtolower( $attribute[1][0] ) ] = $attribute[2];
+				}
+			}
+
+			if ( 'output' !== $tag ) {
+				$class = isset( $values['class'] ) ? trim( $values['class'][0], '"\'' ) : '';
+				if ( ! preg_match( '/(?:^|\s)wpcf7-form-control(?:\s|$)/', $class ) ) {
+					return $match[0];
+				}
+			}
+
+			$value_attribute = null;
+			if ( 'input' === $tag ) {
+				$type = isset( $values['type'] ) ? strtolower( trim( $values['type'][0], '"\'' ) ) : 'text';
+				if ( ! isset( $values['value'] ) || in_array( $type, array( 'checkbox', 'radio', 'submit', 'reset', 'button', 'image', 'file' ), true ) ) {
+					return $match[0];
+				}
+				$value_attribute = $values['value'];
+			} elseif ( 'output' === $tag && isset( $values['data-default'], $values['name'] ) ) {
+				$value_attribute = $values['data-default'];
+			} elseif ( 'textarea' !== $tag ) {
+				return $match[0];
+			}
+
+			$html = $match[0];
+			if ( isset( $match['closing'] ) ) {
+				$html = '<' . $match['field'] . $match['attributes'] . '>' . strtr( $match['value'], $brackets ) . $match['closing'];
+			}
+
+			if ( null !== $value_attribute ) {
+				list( $value, $offset ) = $value_attribute;
+				$html = substr_replace( $html, strtr( $value, $brackets ), 1 + strlen( $match['field'] ) + $offset, strlen( $value ) );
+			}
+
+			return $html;
+		}, $form_html ) ?? $form_html;
+	}
+
+	/**
 	 * [render description]
 	 *
 	 * @return [type] [description]
@@ -1520,7 +1589,9 @@ class Jet_Widgets_Contact_Form7 extends Jet_Widgets_Base {
 		$data = explode( '::', $shortcode );
 
 		if ( ! empty( $data ) && 2 === count( $data ) ) {
-			echo do_shortcode( sprintf( '[contact-form-7 id="%1$d" title="%2$s"]', $data[0], $data[1] ) );
+			$form_html = do_shortcode( sprintf( '[contact-form-7 id="%1$d" title="%2$s"]', $data[0], $data[1] ) );
+
+			echo $this->encode_refilled_field_brackets( $form_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Preserve the HTML rendered by Contact Form 7.
 		}
 
 		$this->__close_wrap();
