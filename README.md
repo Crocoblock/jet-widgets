@@ -4,6 +4,9 @@ Brand new addon for Elementor Page builder. It provides the set of modules to cr
 
 # ChangeLog
 
+## [1.0.24]
+* FIX: Incorrect previous release artifacts
+
 ## [1.0.23]
 * FIX: Sanitize Contact Form 7 widget output to prevent shortcode injection
 
